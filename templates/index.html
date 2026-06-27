@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML-IDS Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:       #0a0e1a;
+    --surface:  #111827;
+    --border:   #1e2a3a;
+    --accent:   #00d4ff;
+    --danger:   #ff4757;
+    --warn:     #ffa502;
+    --ok:       #2ed573;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --font:     'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; }
+
+  /* ── Header ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: 2px; }
+  .logo span { color: var(--text); }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 14px; border-radius: 20px;
+    background: #0a2a1a; border: 1px solid var(--ok);
+    font-size: 11px; color: var(--ok);
+  }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+           animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.3)} }
+
+  /* ── Grid ── */
+  .grid { display: grid; gap: 16px; padding: 20px 24px; }
+  .stats-row { grid-template-columns: repeat(4, 1fr); }
+  .charts-row { grid-template-columns: 1fr 1fr; }
+  .full-row   { grid-template-columns: 1fr; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .card-title {
+    font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 14px;
+  }
+
+  /* ── Stat cards ── */
+  .stat-value { font-size: 36px; font-weight: 700; line-height: 1; }
+  .stat-sub   { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .stat-danger { color: var(--danger); }
+  .stat-warn   { color: var(--warn); }
+  .stat-ok     { color: var(--ok); }
+  .stat-accent { color: var(--accent); }
+
+  /* ── Chart containers ── */
+  .chart-wrap { position: relative; height: 200px; }
+
+  /* ── Alerts table ── */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; padding: 8px 12px;
+    font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  td { padding: 8px 12px; border-bottom: 1px solid #161e2e; font-size: 12px; }
+  tr:hover td { background: #161e2e; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 10px; font-weight: 700; letter-spacing: 1px;
+  }
+  .badge-CRITICAL { background: #3d0a0a; color: var(--danger); border: 1px solid var(--danger); }
+  .badge-HIGH     { background: #2d1800; color: var(--warn);   border: 1px solid var(--warn); }
+  .badge-MEDIUM   { background: #1a1a00; color: #ffe066;       border: 1px solid #ffe066; }
+  .badge-INFO     { background: #0a1a0a; color: var(--ok);     border: 1px solid var(--ok); }
+
+  /* ── Controls ── */
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  button {
+    padding: 7px 16px; border-radius: 5px; border: none; cursor: pointer;
+    font-family: var(--font); font-size: 12px; font-weight: 600;
+    transition: opacity .15s;
+  }
+  button:hover { opacity: .8; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-danger  { background: var(--danger); color: #fff; }
+  .btn-warn    { background: var(--warn);   color: #000; }
+  .btn-ok      { background: var(--ok);     color: #000; }
+  .btn-ghost   { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── Model info bar ── */
+  .model-bar {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    font-size: 11px; color: var(--muted);
+  }
+  .model-bar span { color: var(--accent); }
+
+  /* ── Log feed ── */
+  #log-feed {
+    height: 160px; overflow-y: auto;
+    background: #07090f; border-radius: 5px;
+    padding: 10px; font-size: 11px; line-height: 1.8;
+  }
+  .log-CRITICAL { color: var(--danger); }
+  .log-HIGH     { color: var(--warn); }
+  .log-MEDIUM   { color: #ffe066; }
+  .log-normal   { color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .stats-row  { grid-template-columns: 1fr 1fr; }
+    .charts-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ML<span>-IDS</span> DASHBOARD</div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <div id="model-name" style="font-size:11px;color:var(--muted)">Loading model…</div>
+    <div class="status-pill"><div class="pulse"></div>MONITORING</div>
+  </div>
+</header>
+
+<!-- ── Stats Row ────────────────────────────── -->
+<div class="grid stats-row">
+  <div class="card">
+    <div class="card-title">Total Packets</div>
+    <div class="stat-value stat-accent" id="s-total">0</div>
+    <div class="stat-sub">analysed since start</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Alerts Raised</div>
+    <div class="stat-value stat-danger" id="s-alerts">0</div>
+    <div class="stat-sub">non-normal detections</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Alert Rate</div>
+    <div class="stat-value stat-warn" id="s-rate">0%</div>
+    <div class="stat-sub">attacks / total</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Critical Events</div>
+    <div class="stat-value stat-danger" id="s-critical">0</div>
+    <div class="stat-sub">DoS / severe attacks</div>
+  </div>
+</div>
+
+<!-- ── Charts Row ───────────────────────────── -->
+<div class="grid charts-row">
+  <div class="card">
+    <div class="card-title">Attack Type Distribution</div>
+    <div class="chart-wrap"><canvas id="chart-types"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Severity Breakdown</div>
+    <div class="chart-wrap"><canvas id="chart-severity"></canvas></div>
+  </div>
+</div>
+
+<!-- ── Alerts Table ─────────────────────────── -->
+<div class="grid full-row">
+  <div class="card">
+    <div class="card-title">Live Alert Feed</div>
+    <div class="controls">
+      <button class="btn-danger"  onclick="injectAttack('dos')">⚡ Inject DoS</button>
+      <button class="btn-warn"    onclick="injectAttack('probe')">🔍 Inject Probe</button>
+      <button class="btn-ok"      onclick="injectAttack('r2l')">🔑 Inject R2L</button>
+      <button class="btn-primary" onclick="injectAttack('u2r')">🛡 Inject U2R</button>
+      <button class="btn-ghost"   onclick="resetEngine()">↺ Reset</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Src IP</th>
+            <th>Dst IP</th>
+            <th>Protocol</th>
+            <th>Attack Type</th>
+            <th>Severity</th>
+            <th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody id="alert-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── Log Feed + Model Info ─────────────────── -->
+<div class="grid charts-row">
+  <div class="card">
+    <div class="card-title">System Log</div>
+    <div id="log-feed"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Model Information</div>
+    <div id="model-info" class="model-bar">Loading…</div>
+  </div>
+</div>
+
+<script>
+// ── Chart setup ──────────────────────────────────────────────────────────────
+const COLORS = {
+  dos:      '#ff4757',
+  probe:    '#ffa502',
+  r2l:      '#eccc68',
+  u2r:      '#ff6b81',
+  normal:   '#2ed573',
+  CRITICAL: '#ff4757',
+  HIGH:     '#ffa502',
+  MEDIUM:   '#ffe066',
+  INFO:     '#2ed573',
+};
+
+function makeDonut(id, labels, colors) {
+  return new Chart(document.getElementById(id), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: labels.map(() => 0), backgroundColor: colors,
+                   borderColor: '#111827', borderWidth: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } }
+    }
+  });
+}
+
+const typeLabels = ['dos','probe','r2l','u2r'];
+const typeColors = typeLabels.map(l => COLORS[l]);
+const sevLabels  = ['CRITICAL','HIGH','MEDIUM'];
+const sevColors  = sevLabels.map(l => COLORS[l]);
+
+const chartTypes = makeDonut('chart-types', typeLabels, typeColors);
+const chartSev   = makeDonut('chart-severity', sevLabels, sevColors);
+
+// ── State ────────────────────────────────────────────────────────────────────
+const logEl   = document.getElementById('log-feed');
+const tbody   = document.getElementById('alert-tbody');
+let seenTimestamps = new Set();
+
+// ── Fetch helpers ────────────────────────────────────────────────────────────
+async function fetchJSON(url, opts) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+// ── Refresh loop ─────────────────────────────────────────────────────────────
+async function refresh() {
+  const [stats, alerts] = await Promise.all([
+    fetchJSON('/api/stats'),
+    fetchJSON('/api/alerts?limit=100'),
+  ]);
+
+  // Stats
+  const total   = stats.total   || 0;
+  const alertN  = stats.alerts  || 0;
+  const byType  = stats.by_type      || {};
+  const bySev   = stats.by_severity  || {};
+
+  document.getElementById('s-total').textContent   = total.toLocaleString();
+  document.getElementById('s-alerts').textContent  = alertN.toLocaleString();
+  document.getElementById('s-rate').textContent    = total ? ((alertN/total*100).toFixed(1)+'%') : '0%';
+  document.getElementById('s-critical').textContent = (bySev.CRITICAL || 0).toLocaleString();
+
+  // Update charts
+  chartTypes.data.datasets[0].data = typeLabels.map(l => byType[l] || 0);
+  chartTypes.update('none');
+  chartSev.data.datasets[0].data = sevLabels.map(l => bySev[l] || 0);
+  chartSev.update('none');
+
+  // Alert table — only add new rows
+  const newAlerts = alerts.filter(a => !seenTimestamps.has(a.timestamp));
+  newAlerts.forEach(a => {
+    seenTimestamps.add(a.timestamp);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${a.timestamp.slice(11,19)}</td>
+      <td>${a.src_ip}</td>
+      <td>${a.dst_ip}</td>
+      <td>${a.protocol}</td>
+      <td style="color:${COLORS[a.attack_type]||'#fff'};font-weight:700">${a.attack_type.toUpperCase()}</td>
+      <td><span class="badge badge-${a.severity}">${a.severity}</span></td>
+      <td>${(a.confidence*100).toFixed(1)}%</td>
+    `;
+    tbody.prepend(tr);
+
+    // Log entry
+    const div = document.createElement('div');
+    div.className = `log-${a.severity === 'INFO' ? 'normal' : a.severity}`;
+    div.textContent = `[${a.timestamp.slice(11,19)}] [${a.severity}] ${a.attack_type.toUpperCase()} | ${a.src_ip} → ${a.dst_ip} | conf=${(a.confidence*100).toFixed(1)}%`;
+    logEl.prepend(div);
+  });
+
+  // Trim table to 50 rows
+  while (tbody.rows.length > 50) tbody.deleteRow(-1);
+}
+
+// ── Model info ───────────────────────────────────────────────────────────────
+async function loadModelInfo() {
+  try {
+    const info = await fetchJSON('/api/model-info');
+    document.getElementById('model-name').textContent = `Model: ${info.best_model}`;
+    document.getElementById('model-info').innerHTML = `
+      <div>Best Model: <span>${info.best_model}</span></div>
+      <div>Accuracy: <span>${(info.best_acc*100).toFixed(2)}%</span></div>
+      <div>F1-Score: <span>${(info.best_f1*100).toFixed(2)}%</span></div>
+      <div style="margin-top:12px;color:var(--muted);font-size:10px">ALL MODELS</div>
+      ${(info.all_results||[]).map(r=>
+        `<div>${r.name}: <span>${(r.accuracy*100).toFixed(1)}%</span> acc, <span>${(r.f1_weighted*100).toFixed(1)}%</span> F1 (${r.train_time_s}s)</div>`
+      ).join('')}
+    `;
+  } catch(e) { /* model info not available yet */ }
+}
+
+// ── Attack injection ─────────────────────────────────────────────────────────
+async function injectAttack(type) {
+  await fetchJSON('/api/simulate-attack', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type, count: 5 }),
+  });
+  refresh();
+}
+
+async function resetEngine() {
+  await fetchJSON('/api/reset', { method: 'POST' });
+  seenTimestamps.clear();
+  tbody.innerHTML = '';
+  logEl.innerHTML = '';
+  refresh();
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+loadModelInfo();
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

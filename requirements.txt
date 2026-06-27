@@ -1,0 +1,19 @@
+# Core ML
+scikit-learn>=1.3.0
+numpy>=1.24.0
+pandas>=2.0.0
+joblib>=1.3.0
+
+# Web dashboard
+flask>=3.0.0
+
+# Live packet capture (optional — needed for real traffic)
+scapy>=2.5.0
+
+# Deep learning (optional — for future LSTM/Autoencoder module)
+# tensorflow>=2.14.0
+# keras>=2.14.0
+
+# Visualisation (optional — for Jupyter notebooks)
+# matplotlib>=3.7.0
+# seaborn>=0.12.0
