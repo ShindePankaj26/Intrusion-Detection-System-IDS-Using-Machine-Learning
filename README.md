@@ -164,3 +164,4 @@ class LSTMClassifier:
 - REST API design with Flask
 - Live dashboard with Chart.js
 - Wireshark / Scapy integration patterns
+# ids_project
